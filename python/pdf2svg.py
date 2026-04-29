@@ -20,10 +20,9 @@ gi.require_version("Poppler", "0.18")
 from gi.repository import Poppler  # noqa: E402  # type: ignore
 
 app = typer.Typer()
-SCALE = 1.5
 
 
-def convert_page(page: Poppler.Page, svg_path: Path, *, scale: float = SCALE) -> int:
+def convert_page(page: Poppler.Page, svg_path: Path, *, scale: float) -> int:
     """Render a single PDF page to an SVG file.
 
     Returns 0 on success, -1 on error.
@@ -65,6 +64,10 @@ def main(
             help="Page number/label, or 'all' for all pages (default: first page)",
         ),
     ] = None,
+    scale: Annotated[
+        float,
+        typer.Option(help="Scale factor for output dimensions"),
+    ] = 1.5,
 ) -> None:
     """Convert PDF pages to SVG."""
     uri = f"file://{input_pdf.resolve()}"
@@ -81,14 +84,14 @@ def main(
         if pg is None:
             typer.echo("Page does not exist.", err=True)
             raise typer.Exit(code=1)
-        errors = convert_page(pg, Path(output_svg))
+        errors = convert_page(pg, Path(output_svg), scale=scale)
 
     elif page.lower() == "all":
         page_count = doc.get_n_pages()
         for i in range(page_count):
             svg_name = Path(output_svg.format(page=i + 1))
             pg = doc.get_page(i)
-            cur = convert_page(pg, svg_name)
+            cur = convert_page(pg, svg_name, scale=scale)
             if cur:
                 errors = -1
 
@@ -97,7 +100,7 @@ def main(
         if pg is None:
             typer.echo(f"Page '{page}' does not exist.", err=True)
             raise typer.Exit(code=1)
-        errors = convert_page(pg, Path(output_svg))
+        errors = convert_page(pg, Path(output_svg), scale=scale)
 
     if errors:
         raise typer.Exit(code=4)
