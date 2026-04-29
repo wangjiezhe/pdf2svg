@@ -90,9 +90,6 @@ int main(int argn, char *args[])
 	PopplerDocument *pdffile;
 	PopplerPage *page;
 
-	// Initialise the GType library
-	g_type_init ();
-
 	// Get command line arguments
 	if ((argn < 3)||(argn > 4)) {
 		printf("Usage: pdf2svg <in file.pdf> <out file.svg> [<page no>]\n");
