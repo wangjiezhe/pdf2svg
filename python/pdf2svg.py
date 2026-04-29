@@ -22,6 +22,34 @@ from gi.repository import Poppler  # noqa: E402  # type: ignore
 app = typer.Typer()
 
 
+def _parse_page_range(spec: str, page_count: int) -> list[int]:
+    """Parse a page range spec like '1,3-5' into 0-based page indices."""
+    indices: set[int] = set()
+    for part in spec.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part:
+            a, _, b = part.partition("-")
+            try:
+                start = int(a) - 1
+                end = int(b) - 1
+            except ValueError:
+                raise typer.BadParameter(f"Invalid page range: {part}")
+            if start < 0 or end >= page_count or start > end:
+                raise typer.BadParameter(f"Invalid page range: {part}")
+            indices.update(range(start, end + 1))
+        else:
+            try:
+                n = int(part) - 1
+            except ValueError:
+                raise typer.BadParameter(f"Invalid page number: {part}")
+            if n < 0 or n >= page_count:
+                raise typer.BadParameter(f"Page out of range: {part}")
+            indices.add(n)
+    return sorted(indices)
+
+
 def _parse_hex_color(value: str) -> tuple[float, float, float]:
     """Parse a hex color string like '#ffffff' into (r, g, b) in 0..1 range."""
     value = value.lstrip("#")
@@ -84,7 +112,7 @@ def main(
     page: Annotated[
         str | None,
         typer.Argument(
-            help="Page number/label, or 'all' for all pages (default: first page)",
+            help="Page label, 'all', or range like '1,3-5' (default: first page)",
         ),
     ] = None,
     scale: Annotated[
@@ -120,6 +148,16 @@ def main(
     elif page.lower() == "all":
         page_count = doc.get_n_pages()
         for i in range(page_count):
+            svg_name = Path(output_svg.format(page=i + 1))
+            pg = doc.get_page(i)
+            cur = convert_page(pg, svg_name, scale=scale, background=bg)
+            if cur:
+                errors = -1
+
+    elif "," in page or "-" in page:
+        page_count = doc.get_n_pages()
+        indices = _parse_page_range(page, page_count)
+        for i in indices:
             svg_name = Path(output_svg.format(page=i + 1))
             pg = doc.get_page(i)
             cur = convert_page(pg, svg_name, scale=scale, background=bg)
